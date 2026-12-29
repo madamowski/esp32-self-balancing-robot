@@ -1,5 +1,5 @@
 // Hardware configuration. Pin numbers are for an ESP32 DevKit (ESP32-WROOM-32,
-// 30- or 38-pin "DOIT DevKit V1" style board). See README.md for wiring.
+// 30- or 38-pin "DOIT DevKit V1" style board). See hardware/README.md for wiring.
 #pragma once
 
 // ---- I2C IMU (MPU-6050 / MPU-6500 / MPU-9250 breakout) ---------------------

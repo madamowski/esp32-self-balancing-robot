@@ -1,6 +1,6 @@
 // ESP32 self-balancing robot - minimal firmware.
 //
-// The control law lives in lib/balance/balance.c, the same file the MuJoCo
+// The control law lives in ../controller/balance.c, the same file the MuJoCo
 // simulator runs. This file only does hardware: IMU, encoders, PWM, button,
 // LED, battery, a safety watchdog and a serial console.
 //

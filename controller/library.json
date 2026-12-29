@@ -1,0 +1,9 @@
+{
+  "name": "balance",
+  "version": "1.0.0",
+  "description": "Hardware-independent balancing controller, shared by the ESP32 firmware and the MuJoCo simulator",
+  "build": {
+    "srcDir": ".",
+    "includeDir": "."
+  }
+}

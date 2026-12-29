@@ -1,4 +1,4 @@
-"""ctypes bridge to firmware/lib/balance/balance.c.
+"""ctypes bridge to controller/balance.c.
 
 The C controller is compiled into a shared library (with `python -m ziglang cc`,
 installed by requirements.txt) whenever balance.c/.h is newer than the library,
@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SRC_DIR = ROOT / "firmware" / "lib" / "balance"
+SRC_DIR = ROOT / "controller"
 BUILD_DIR = Path(__file__).resolve().parent / "build"
 
 if sys.platform == "win32":
