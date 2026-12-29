@@ -1,0 +1,5 @@
+.venv/
+__pycache__/
+sim/build/
+sim/out/
+firmware/.pio/

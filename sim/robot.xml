@@ -1,0 +1,116 @@
+<!--
+  Two-wheeled self-balancing robot, sized after build-mode-ak.com's ESP32 robot:
+    body 128 (W) x 60 (D) x ~165 (H) mm, 235 mm wide over the wheels,
+    67 mm wheels, JGB37-520 12 V 333 rpm gearmotors, 3S 18650 pack on top,
+    total mass ~1.03 kg.
+
+  Frame: chassis origin sits on the wheel axle. +x forward, +y left, +z up.
+  Every geom has an explicit mass so the mass budget is easy to edit;
+  sim/run.py prints the resulting total mass and centre-of-mass height.
+
+  Motor model (in <actuator>): a brushed DC motor is torque = stall*(V/12 - w/w_noload).
+  MuJoCo's affine "general" actuator gives exactly that:
+    force = gain*ctrl + bias*velocity, with gain = stall torque at 12 V,
+    bias = -stall/no-load speed, ctrl = duty * Vbattery / 12  (set in sim.py).
+  JGB37-520 333 rpm: no-load 34.9 rad/s; stall torque ~0.5 N*m (estimate,
+  sellers quote 4-6 kg*cm). Gearbox friction = joint frictionloss, motor rotor
+  inertia reflected through the 30:1 gearbox = joint armature.
+-->
+<mujoco model="esp32_balancer">
+  <compiler angle="degree" autolimits="true"/>
+  <option timestep="0.0005" integrator="implicitfast"/>
+
+  <visual>
+    <global offwidth="1280" offheight="720" azimuth="135" elevation="-15"/>
+    <headlight ambient="0.35 0.35 0.35" diffuse="0.6 0.6 0.6"/>
+  </visual>
+
+  <asset>
+    <texture name="grid" type="2d" builtin="checker" rgb1="0.82 0.82 0.80" rgb2="0.72 0.72 0.70"
+             width="512" height="512" mark="edge" markrgb="0.6 0.6 0.6"/>
+    <material name="floor" texture="grid" texrepeat="10 10" reflectance="0.05"/>
+    <material name="plate" rgba="0.95 0.95 0.92 1"/>
+    <material name="motor" rgba="0.65 0.67 0.70 1"/>
+    <material name="tire" rgba="0.12 0.12 0.12 1"/>
+    <material name="hub" rgba="0.9 0.75 0.1 1"/>
+    <material name="pcb" rgba="0.10 0.35 0.20 1"/>
+    <material name="driver" rgba="0.75 0.15 0.15 1"/>
+    <material name="battery" rgba="0.15 0.35 0.75 1"/>
+    <material name="standoff" rgba="0.8 0.7 0.3 1"/>
+  </asset>
+
+  <default>
+    <!-- chassis parts only collide with the floor (when the robot falls over) -->
+    <geom contype="1" conaffinity="0" friction="0.6 0.005 0.0001"/>
+    <default class="visual">
+      <geom contype="0" conaffinity="0" mass="0"/>
+    </default>
+    <default class="wheel">
+      <joint type="hinge" axis="0 1 0" armature="0.0005" frictionloss="0.02" damping="0.0005"/>
+      <geom type="cylinder" size="0.0335 0.0135" euler="90 0 0" material="tire"
+            friction="1.0 0.005 0.0001" mass="0.045"/>
+    </default>
+  </default>
+
+  <worldbody>
+    <light pos="0 0 3" dir="0 0 -1" directional="true"/>
+    <geom name="floor" type="plane" size="10 10 0.1" material="floor" contype="0" conaffinity="1"/>
+
+    <body name="chassis" pos="0 0 0.0335">
+      <freejoint name="root"/>
+
+      <!-- gearmotors under the lowest floor, output shaft on the axle -->
+      <geom name="motor_l" type="cylinder" fromto="0 0.012 0.008 0 0.088 0.008" size="0.0185" material="motor" mass="0.165"/>
+      <geom name="motor_r" type="cylinder" fromto="0 -0.012 0.008 0 -0.088 0.008" size="0.0185" material="motor" mass="0.165"/>
+
+      <!-- floor 0: motor brackets + plate -->
+      <geom name="plate0" type="box" pos="0 0 0.030" size="0.030 0.064 0.0015" material="plate" mass="0.080"/>
+      <!-- floor 1: motor driver(s) -->
+      <geom name="plate1" type="box" pos="0 0 0.068" size="0.030 0.064 0.0015" material="plate" mass="0.050"/>
+      <geom name="drivers" type="box" pos="0 0 0.052" size="0.022 0.050 0.012" material="driver" mass="0.130"/>
+      <!-- floor 2: ESP32 + IMU -->
+      <geom name="plate2" type="box" pos="0 0 0.106" size="0.030 0.064 0.0015" material="plate" mass="0.030"/>
+      <geom name="esp32" type="box" pos="0 0 0.112" size="0.013 0.026 0.004" material="pcb" mass="0.040"/>
+      <!-- floor 3: battery, BMS, switch, 5 V buck -->
+      <geom name="plate3" type="box" pos="0 0 0.144" size="0.030 0.064 0.0015" material="plate" mass="0.030"/>
+      <geom name="battery" type="box" pos="0 0 0.155" size="0.028 0.033 0.0095" material="battery" mass="0.200"/>
+      <!-- standoffs + wiring, lumped -->
+      <geom name="standoffs" type="box" pos="0 0 0.088" size="0.026 0.058 0.055" class="visual" mass="0.045" rgba="0 0 0 0"/>
+      <geom type="cylinder" fromto=" 0.026  0.058 0.03  0.026  0.058 0.144" size="0.002" class="visual" material="standoff"/>
+      <geom type="cylinder" fromto=" 0.026 -0.058 0.03  0.026 -0.058 0.144" size="0.002" class="visual" material="standoff"/>
+      <geom type="cylinder" fromto="-0.026  0.058 0.03 -0.026  0.058 0.144" size="0.002" class="visual" material="standoff"/>
+      <geom type="cylinder" fromto="-0.026 -0.058 0.03 -0.026 -0.058 0.144" size="0.002" class="visual" material="standoff"/>
+
+      <!-- IMU on floor 2. Slightly mis-mounted on purpose (as on the real robot):
+           1.4 deg roll, 0.5 deg pitch. -->
+      <site name="imu" pos="0.015 0 0.111" euler="1.4 0.5 0" size="0.006" rgba="0.2 0.2 0.9 1"/>
+      <!-- where test pushes are applied (top of the body) -->
+      <site name="push" pos="-0.03 0 0.150" size="0.004" rgba="1 0 0 0.5"/>
+
+      <body name="wheel_l" pos="0 0.1045 0">
+        <joint name="wheel_l" class="wheel"/>
+        <geom name="wheel_l" class="wheel"/>
+        <geom type="cylinder" size="0.012 0.0140" euler="90 0 0" class="visual" material="hub"/>
+      </body>
+      <body name="wheel_r" pos="0 -0.1045 0">
+        <joint name="wheel_r" class="wheel"/>
+        <geom name="wheel_r" class="wheel"/>
+        <geom type="cylinder" size="0.012 0.0140" euler="90 0 0" class="visual" material="hub"/>
+      </body>
+    </body>
+  </worldbody>
+
+  <actuator>
+    <general name="motor_l" joint="wheel_l" ctrlrange="-1.1 1.1"
+             gainprm="0.5" biastype="affine" biasprm="0 0 -0.01433"/>
+    <general name="motor_r" joint="wheel_r" ctrlrange="-1.1 1.1"
+             gainprm="0.5" biastype="affine" biasprm="0 0 -0.01433"/>
+  </actuator>
+
+  <sensor>
+    <gyro name="gyro" site="imu"/>
+    <accelerometer name="accel" site="imu"/>
+    <jointpos name="enc_l" joint="wheel_l"/>
+    <jointpos name="enc_r" joint="wheel_r"/>
+  </sensor>
+</mujoco>

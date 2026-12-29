@@ -1,0 +1,7 @@
+# Simulator
+mujoco>=3.2
+numpy
+matplotlib
+ziglang          # C compiler used to build firmware/lib/balance into a DLL for the sim
+# Firmware build/flash (optional here; any PlatformIO install works)
+platformio
